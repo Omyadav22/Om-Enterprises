@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("ADMIN")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id            String         @id @default(uuid())
+  name          String
+  category      String
+  costPrice     Float
+  sellingPrice  Float
+  stockQuantity Int            @default(0)
+  supplierName  String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  saleItems     SaleItem[]
+  purchaseItems PurchaseItem[]
+}
+
+model Sale {
+  id            String     @id @default(uuid())
+  totalAmount   Float
+  amountPaid    Float      @default(0)
+  totalProfit   Float
+  paymentMethod String     @default("CASH")
+  customerId    String?
+  customer      Customer?  @relation(fields: [customerId], references: [id])
+  createdAt     DateTime   @default(now())
+  items         SaleItem[]
+  transactions   Transaction[]
+}
+
+model SaleItem {
+  id           String  @id @default(uuid())
+  saleId       String
+  productId    String
+  quantity     Int
+  sellingPrice Float
+  costPrice    Float
+  sale         Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product      Product @relation(fields: [productId], references: [id])
+}
+
+model Purchase {
+  id          String         @id @default(uuid())
+  totalAmount Float
+  supplier    String?
+  createdAt   DateTime       @default(now())
+  items       PurchaseItem[]
+}
+
+model PurchaseItem {
+  id         String   @id @default(uuid())
+  purchaseId String
+  productId  String
+  quantity   Int
+  costPrice  Float
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id])
+}
+
+model Customer {
+  id           String        @id @default(uuid())
+  name         String
+  phone        String?
+  address      String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  sales        Sale[]
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
+  customerId  String
+  amount      Float
+  type        String   // "DEBIT" (Charge/Owes) or "CREDIT" (Payment/Reduced debt)
+  description String
+  saleId      String?
+  createdAt   DateTime @default(now())
+  
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sale        Sale?    @relation(fields: [saleId], references: [id])
+}
