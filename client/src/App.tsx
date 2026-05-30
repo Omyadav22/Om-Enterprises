@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { LayoutDashboard, Store, ShoppingCart, Truck, FileText, Settings as SettingsIcon, LogOut, Menu, Moon, Sun, Users, BarChart2 } from 'lucide-react';
+import { LayoutDashboard, Store, ShoppingCart, Truck, FileText, Settings as SettingsIcon, LogOut, Menu, Moon, Sun, Users, BarChart2, UserCog } from 'lucide-react';
 import { useAuthStore } from './store';
 
 import Dashboard from './pages/Dashboard';
@@ -12,6 +12,7 @@ import Purchases from './pages/Purchases';
 import Reports from './pages/Reports';
 import Analytics from './pages/Analytics';
 import Settings from './pages/Settings';
+import Staff from './pages/Staff';
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -43,6 +44,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             { name: 'Inventory', icon: Store, path: '/inventory' },
             { name: 'Sales', icon: ShoppingCart, path: '/sales' },
             { name: 'Customers', icon: Users, path: '/customers' },
+            { name: 'Staff', icon: UserCog, path: '/staff' },
             { name: 'Purchases', icon: Truck, path: '/purchases' },
             { name: 'Reports', icon: FileText, path: '/reports' },
             { name: 'Analytics', icon: BarChart2, path: '/analytics' },
@@ -146,6 +148,7 @@ export default function App() {
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/sales" element={<Sales />} />
           <Route path="/customers" element={<Customers />} />
+          <Route path="/staff" element={<Staff />} />
           <Route path="/purchases" element={<Purchases />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/analytics" element={<Analytics />} />

@@ -3,7 +3,7 @@
  * All CRUD for: Products, Sales, Purchases, Customers, Transactions
  */
 import {
-  collection, doc, addDoc, updateDoc, deleteDoc, getDocs,
+  collection, doc, addDoc, updateDoc, deleteDoc, getDocs, getDoc,
   query, orderBy, where, writeBatch, serverTimestamp,
   increment, setDoc
 } from 'firebase/firestore';
@@ -86,6 +86,26 @@ export interface AppSettings {
   storePhone: string;
   storeAddress: string;
   qrImagePath: string;
+}
+
+export interface Staff {
+  id: string;
+  name: string;
+  phone: string;
+  role: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export type StaffAttendanceStatus = 'present' | 'absent';
+
+export interface StaffMonthlyRecord {
+  id: string;
+  staffId: string;
+  yearMonth: string;
+  attendance: Record<string, StaffAttendanceStatus>;
+  amounts: Record<string, number>;
+  updatedAt?: any;
 }
 
 
@@ -577,6 +597,109 @@ export const getAnalyticsData = async () => {
     lowStockCount: products.filter((p: any) => p.stockQuantity < 10).length,
     aiInsights,
   };
+};
+
+// ─── STAFF ───────────────────────────────────────────────────────────────────
+
+const staffMonthlyDocId = (staffId: string, yearMonth: string) => `${staffId}_${yearMonth}`;
+
+export const getStaff = async (): Promise<Staff[]> => {
+  const q = query(collection(db, 'staff'), orderBy('name'));
+  const snap = await getDocs(q);
+  return snap.docs.map(d => snap2doc<Staff>(d));
+};
+
+export const addStaff = async (data: { name: string; phone?: string; role?: string }) => {
+  await addDoc(collection(db, 'staff'), {
+    name: data.name.trim(),
+    phone: data.phone?.trim() || '',
+    role: data.role?.trim() || '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+};
+
+export const deleteStaff = async (staffId: string) => {
+  const monthlySnap = await getDocs(query(collection(db, 'staffMonthly'), where('staffId', '==', staffId)));
+  const batch = writeBatch(db);
+  monthlySnap.docs.forEach(d => batch.delete(d.ref));
+  batch.delete(doc(db, 'staff', staffId));
+  await batch.commit();
+};
+
+export const getStaffMonthlyRecords = async (yearMonth: string): Promise<StaffMonthlyRecord[]> => {
+  const q = query(collection(db, 'staffMonthly'), where('yearMonth', '==', yearMonth));
+  const snap = await getDocs(q);
+  return snap.docs.map(d => snap2doc<StaffMonthlyRecord>(d));
+};
+
+export const setStaffAttendance = async (
+  staffId: string,
+  yearMonth: string,
+  day: number,
+  status: StaffAttendanceStatus | null
+) => {
+  const dayKey = String(day);
+  const ref = doc(db, 'staffMonthly', staffMonthlyDocId(staffId, yearMonth));
+  const snap = await getDoc(ref);
+  const existing = snap.exists() ? snap.data() : { staffId, yearMonth, attendance: {}, amounts: {} };
+  const attendance = { ...(existing.attendance || {}) };
+  if (status === null) delete attendance[dayKey];
+  else attendance[dayKey] = status;
+  await setDoc(ref, {
+    staffId,
+    yearMonth,
+    attendance,
+    amounts: existing.amounts || {},
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+};
+
+export const setStaffDayAmount = async (
+  staffId: string,
+  yearMonth: string,
+  day: number,
+  amount: number | null
+) => {
+  const dayKey = String(day);
+  const ref = doc(db, 'staffMonthly', staffMonthlyDocId(staffId, yearMonth));
+  const snap = await getDoc(ref);
+  const existing = snap.exists() ? snap.data() : { staffId, yearMonth, attendance: {}, amounts: {} };
+  const amounts = { ...(existing.amounts || {}) };
+  if (amount === null || amount === 0 || Number.isNaN(amount)) delete amounts[dayKey];
+  else amounts[dayKey] = amount;
+  await setDoc(ref, {
+    staffId,
+    yearMonth,
+    attendance: existing.attendance || {},
+    amounts,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+};
+
+/** Save present/absent and amount together for one day */
+export const saveStaffDayEntry = async (
+  staffId: string,
+  yearMonth: string,
+  day: number,
+  attendance: StaffAttendanceStatus,
+  amount: number | null
+) => {
+  const dayKey = String(day);
+  const ref = doc(db, 'staffMonthly', staffMonthlyDocId(staffId, yearMonth));
+  const snap = await getDoc(ref);
+  const existing = snap.exists() ? snap.data() : { staffId, yearMonth, attendance: {}, amounts: {} };
+  const attendanceMap = { ...(existing.attendance || {}), [dayKey]: attendance };
+  const amounts = { ...(existing.amounts || {}) };
+  if (amount === null || amount === 0 || Number.isNaN(amount)) delete amounts[dayKey];
+  else amounts[dayKey] = amount;
+  await setDoc(ref, {
+    staffId,
+    yearMonth,
+    attendance: attendanceMap,
+    amounts,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
 };
 
 // ─── SETTINGS ────────────────────────────────────────────────────────────────
